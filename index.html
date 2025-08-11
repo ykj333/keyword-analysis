@@ -1,0 +1,640 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Keyword Analysis - TF-IDF & Word Cloud</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --panel: #111827;
+      --muted: #94a3b8;
+      --text: #e5e7eb;
+      --accent: #22d3ee;
+      --accent2: #a78bfa;
+      --danger: #ef4444;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, "Noto Sans", "Apple Color Emoji", "Segoe UI Emoji";
+      background: radial-gradient(1200px 800px at 80% -10%, rgba(34,211,238,0.12), transparent 60%), radial-gradient(1000px 700px at -10% 80%, rgba(167,139,250,0.12), transparent 60%), var(--bg);
+      color: var(--text);
+    }
+    header {
+      padding: 24px 20px;
+      border-bottom: 1px solid rgba(148,163,184,0.15);
+      backdrop-filter: blur(6px);
+      position: sticky;
+      top: 0;
+      background: linear-gradient(180deg, rgba(15,23,42,0.85), rgba(15,23,42,0.65));
+      z-index: 10;
+    }
+    .container {
+      max-width: 1200px;
+      margin: 0 auto;
+      padding: 0 16px;
+    }
+    h1 {
+      margin: 0 0 6px 0;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+    }
+    .subtitle {
+      margin: 0;
+      color: var(--muted);
+    }
+    main {
+      max-width: 1200px;
+      margin: 20px auto;
+      padding: 0 16px 60px;
+      display: grid;
+      gap: 16px;
+      grid-template-columns: 360px 1fr;
+      align-items: start;
+    }
+    @media (max-width: 950px) {
+      main { grid-template-columns: 1fr; }
+    }
+    .card {
+      background: linear-gradient(180deg, rgba(17,24,39,0.9), rgba(17,24,39,0.75));
+      border: 1px solid rgba(148,163,184,0.15);
+      border-radius: 14px;
+      padding: 16px;
+      box-shadow: 0 10px 30px rgba(0,0,0,0.25);
+    }
+    .section-title {
+      font-weight: 700;
+      margin: 0 0 10px 0;
+      font-size: 18px;
+    }
+    .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+    .col { display: flex; flex-direction: column; gap: 6px; }
+    .help { color: var(--muted); font-size: 12px; }
+    input[type="file"] {
+      width: 100%;
+    }
+    .controls label { font-size: 13px; color: var(--muted); }
+    .controls input[type="number"],
+    .controls input[type="text"],
+    .controls select,
+    .controls textarea {
+      width: 100%;
+      padding: 8px 10px;
+      border-radius: 10px;
+      border: 1px solid rgba(148,163,184,0.25);
+      background: rgba(2,6,23,0.5);
+      color: var(--text);
+    }
+    .controls textarea { min-height: 70px; resize: vertical; }
+    .btn {
+      border: none;
+      border-radius: 10px;
+      padding: 10px 14px;
+      color: #0b1220;
+      background: linear-gradient(135deg, var(--accent), var(--accent2));
+      font-weight: 700;
+      cursor: pointer;
+      transition: transform .06s ease, box-shadow .2s ease, opacity .2s ease;
+      box-shadow: 0 10px 20px rgba(34,211,238,0.2);
+    }
+    .btn.secondary {
+      background: transparent;
+      color: var(--text);
+      border: 1px solid rgba(148,163,184,0.25);
+      box-shadow: none;
+    }
+    .btn:disabled { opacity: 0.5; cursor: not-allowed; }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 16px;
+    }
+    #wordcloud {
+      background: radial-gradient(800px 500px at 20% 10%, rgba(34,211,238,0.08), transparent 50%), radial-gradient(700px 600px at 95% 20%, rgba(167,139,250,0.08), transparent 50%), rgba(2,6,23,0.4);
+      border: 1px dashed rgba(148,163,184,0.2);
+      border-radius: 14px;
+      min-height: 420px;
+      position: relative;
+      overflow: hidden;
+    }
+    #status {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New";
+      font-size: 12px;
+      color: var(--muted);
+      white-space: pre-wrap;
+      background: rgba(2,6,23,0.4);
+      border: 1px solid rgba(148,163,184,0.15);
+      border-radius: 10px;
+      padding: 10px;
+      height: 160px;
+      overflow: auto;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13px;
+    }
+    th, td {
+      border-bottom: 1px solid rgba(148,163,184,0.15);
+      padding: 6px 8px;
+      text-align: left;
+      white-space: nowrap;
+    }
+    th { color: var(--muted); font-weight: 700; position: sticky; top: 0; background: rgba(17,24,39,0.9); }
+    .table-wrap {
+      max-height: 380px;
+      overflow: auto;
+      border: 1px solid rgba(148,163,184,0.15);
+      border-radius: 10px;
+    }
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 2px 8px;
+      border-radius: 999px;
+      border: 1px solid rgba(148,163,184,0.2);
+      color: var(--muted);
+      font-size: 12px;
+    }
+    footer { text-align: center; color: var(--muted); padding: 20px; }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="container">
+      <h1>Keyword Analysis</h1>
+      <p class="subtitle">Upload .txt files to compute TF-IDF and generate a word cloud. Download results as CSV and PNG.</p>
+    </div>
+  </header>
+
+  <main>
+    <section class="card controls">
+      <h2 class="section-title">Input & Settings</h2>
+      <div class="col" style="gap:10px">
+        <div>
+          <label>Upload .txt files</label>
+          <input id="fileInput" type="file" accept=".txt" multiple />
+          <div class="help">Multiple files supported. Each file is treated as a separate document.</div>
+        </div>
+        <div class="grid">
+          <div class="col">
+            <label>Language</label>
+            <select id="language">
+              <option value="en">English</option>
+              <option value="ko">Korean (basic tokenization)</option>
+            </select>
+          </div>
+          <div class="col">
+            <label>Encoding</label>
+            <select id="encoding">
+              <option value="utf-8" selected>UTF-8</option>
+              <option value="euc-kr">EUC-KR</option>
+              <option value="iso-8859-1">ISO-8859-1</option>
+            </select>
+          </div>
+        </div>
+        <div class="grid">
+          <div class="col">
+            <label>Top N words for cloud</label>
+            <input id="topN" type="number" min="5" max="1000" value="150" />
+          </div>
+          <div class="col">
+            <label>Min word length</label>
+            <input id="minLen" type="number" min="1" max="10" value="2" />
+          </div>
+        </div>
+        <div class="row">
+          <label class="badge"><input id="lowercase" type="checkbox" checked /> Lowercase</label>
+          <label class="badge"><input id="rmNumbers" type="checkbox" checked /> Remove numbers</label>
+          <label class="badge"><input id="rmPunct" type="checkbox" checked /> Remove punctuation</label>
+        </div>
+        <div class="col">
+          <label>Custom stopwords (comma or newline separated)</label>
+          <textarea id="stopwords" placeholder="the, an, a, and, or, of, to ..."></textarea>
+          <div class="help">Default English and basic Korean stoplists are applied. Your list is merged.</div>
+        </div>
+        <div class="row">
+          <button id="analyzeBtn" class="btn">Analyze</button>
+          <button id="downloadAggCsv" class="btn secondary" disabled>Download Aggregated CSV</button>
+          <button id="downloadDocCsv" class="btn secondary" disabled>Download Per-Doc CSV</button>
+          <button id="downloadPng" class="btn secondary" disabled>Download Word Cloud PNG</button>
+        </div>
+        <div id="status" class="status"></div>
+      </div>
+    </section>
+    <section class="card">
+      <div class="row" style="justify-content:space-between;align-items:center">
+        <h2 class="section-title">Word Cloud</h2>
+        <div class="badge">TF-IDF weighted</div>
+      </div>
+      <div id="wordcloud"></div>
+    </section>
+    <section class="card">
+      <div class="row" style="justify-content:space-between;align-items:center">
+        <h2 class="section-title">Top Terms (Aggregated)</h2>
+        <div class="badge" id="corpusInfo">No data</div>
+      </div>
+      <div class="table-wrap">
+        <table id="aggTable">
+          <thead>
+            <tr>
+              <th>Rank</th>
+              <th>Term</th>
+              <th>DF</th>
+              <th>IDF</th>
+              <th>TF-IDF (sum)</th>
+            </tr>
+          </thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    Built with d3 and d3-cloud. All processing done in your browser.
+  </footer>
+
+  <script src="https://d3js.org/d3.v7.min.js"></script>
+  <script src="https://unpkg.com/d3-cloud/build/d3.layout.cloud.js"></script>
+  <script>
+  (() => {
+    const $ = (id) => document.getElementById(id);
+    const el = {
+      fileInput: $('fileInput'),
+      language: $('language'),
+      encoding: $('encoding'),
+      topN: $('topN'),
+      minLen: $('minLen'),
+      lowercase: $('lowercase'),
+      rmNumbers: $('rmNumbers'),
+      rmPunct: $('rmPunct'),
+      stopwords: $('stopwords'),
+      analyzeBtn: $('analyzeBtn'),
+      downloadAggCsv: $('downloadAggCsv'),
+      downloadDocCsv: $('downloadDocCsv'),
+      downloadPng: $('downloadPng'),
+      status: $('status'),
+      wordcloud: $('wordcloud'),
+      aggTable: $('aggTable').querySelector('tbody'),
+      corpusInfo: $('corpusInfo'),
+    };
+
+    const DEFAULT_STOPWORDS_EN = new Set([
+      'the','a','an','and','or','but','if','then','than','that','this','these','those','to','of','in','on','for','with','as','by','at','from','it','is','are','be','was','were','has','have','had','not','no','do','does','did','can','could','should','would','may','might','will','just','so','such','into','out','up','down','over','under','again','further','once','about','above','below','between','because','after','before','more','most','some','any','each','few','other','same','own','too','very','s','t','d','ll','m','o','re','ve','y'
+    ]);
+    const DEFAULT_STOPWORDS_KO = new Set([
+      '그리고','하지만','그러나','그래서','또한','그러면서','그런데','또','및','혹은','만약','때문에','위해','에게','에서','으로','까지','부터','보다','등','등등','등의','같은','같이','등에','것','수','등은','되다','하다','있다','없다','이다','하기','하여','하는','하면','했다','합니다','그','이','저','것은','것이','그것','이번','저는','우리는','여러','많은','모든','각','등과'
+    ]);
+
+    function log(msg) {
+      const time = new Date().toLocaleTimeString();
+      el.status.textContent += '[' + time + '] ' + msg + '\n';
+      el.status.scrollTop = el.status.scrollHeight;
+    }
+
+    function parseCustomStopwords(text) {
+      return new Set(
+        text.split(/[,\n]/).map(s => s.trim()).filter(s => s.length > 0)
+      );
+    }
+
+    function normalizeText(text, { lowercase, rmNumbers, rmPunct }) {
+      let t = text;
+      if (lowercase) t = t.toLowerCase();
+      if (rmNumbers) t = t.replace(/[0-9]+/g, ' ');
+      if (rmPunct) t = t.replace(/[\p{P}\p{S}]+/gu, ' ');
+      return t;
+    }
+
+   function tokenize(text, lang, minLen, lowercase) {
+      const t = normalizeText(text, { lowercase, rmNumbers: el.rmNumbers.checked, rmPunct: el.rmPunct.checked });
+      // Split on whitespace for both, but keep Hangul sequences and Latin words
+      const tokens = t.match(/[\p{Script=Hangul}]{1,}|[A-Za-z]+(?:'[A-Za-z]+)?/gu) || [];
+      if (minLen > 1) {
+        return tokens.filter(w => w.length >= minLen);
+      }
+      return tokens;
+    }
+
+    function buildStoplist(lang, custom) {
+      const base = new Set(lang === 'ko' ? DEFAULT_STOPWORDS_KO : DEFAULT_STOPWORDS_EN);
+      custom.forEach(w => base.add(w));
+      return base;
+    }
+
+    function countTerms(tokens, stoplist) {
+      const tf = new Map();
+      let total = 0;
+      for (const tok of tokens) {
+        if (!tok) continue;
+        if (stoplist.has(tok)) continue;
+        total++;
+        tf.set(tok, (tf.get(tok) || 0) + 1);
+      }
+      return { tf, total };
+    }
+
+    function computeDF(docTFs) {
+      const df = new Map();
+      for (const { tf } of docTFs) {
+        for (const term of tf.keys()) {
+          df.set(term, (df.get(term) || 0) + 1);
+        }
+      }
+      return df;
+    }
+
+    function computeIDF(N, df) {
+      const idf = new Map();
+      for (const [term, d] of df.entries()) {
+        const val = Math.log((1 + N) / (1 + d)) + 1; // smoothed
+        idf.set(term, val);
+      }
+      return idf;
+    }
+
+    function computeTFIDF(docTFs, idf) {
+      const docs = [];
+      for (const { tf, total, name } of docTFs) {
+        const vec = new Map();
+        for (const [term, count] of tf.entries()) {
+          const tfNorm = count / Math.max(1, total);
+          vec.set(term, tfNorm * (idf.get(term) || 0));
+        }
+        docs.push({ name, vec });
+      }
+      return docs;
+    }
+
+    function aggregateTFIDF(tfidfDocs) {
+      const agg = new Map();
+      for (const { vec } of tfidfDocs) {
+        for (const [term, v] of vec.entries()) {
+          agg.set(term, (agg.get(term) || 0) + v);
+        }
+      }
+      return agg;
+    }
+
+    function sortTopEntries(map, topN) {
+      const arr = Array.from(map.entries());
+      arr.sort((a,b) => b[1] - a[1]);
+      return arr.slice(0, topN);
+    }
+
+    function clearWordCloud() { el.wordcloud.innerHTML = ''; }
+
+    function renderWordCloud(topTerms) {
+      clearWordCloud();
+      if (!topTerms.length) {
+        const empty = document.createElement('div');
+        empty.style.padding = '12px';
+        empty.style.color = 'var(--muted)';
+        empty.textContent = 'No terms to display.';
+        el.wordcloud.appendChild(empty);
+        return;
+      }
+      const width = el.wordcloud.clientWidth || el.wordcloud.offsetWidth || 800;
+      const height = Math.max(420, el.wordcloud.clientHeight || el.wordcloud.offsetHeight || 420);
+      const maxVal = topTerms[0][1];
+      const minVal = topTerms[topTerms.length - 1][1];
+      const size = d3.scaleSqrt().domain([minVal || 0, maxVal || 1]).range([12, 64]);
+      const color = d3.scaleOrdinal(d3.schemeTableau10);
+
+      const words = topTerms.map(([text, value]) => ({
+        text,
+        value,
+        size: size(value)
+      }));
+
+      const svg = d3.select('#wordcloud').append('svg')
+        .attr('width', width)
+        .attr('height', height);
+      const g = svg.append('g').attr('transform', 'translate(' + width/2 + ',' + height/2 + ')');
+
+      d3.layout.cloud()
+        .size([width, height])
+        .words(words)
+        .padding(2)
+        .rotate(() => ~~(Math.random() * 2) * 90)
+        .font('Segoe UI')
+        .fontSize(d => d.size)
+        .on('end', (layoutWords) => {
+          g.selectAll('text')
+           .data(layoutWords)
+           .enter()
+           .append('text')
+           .style('font-size', d => d.size + 'px')
+           .style('font-family', 'Segoe UI, sans-serif')
+           .style('fill', (d, i) => color(i % 10))
+           .attr('text-anchor', 'middle')
+           .attr('transform', d => 'translate(' + [d.x, d.y] + ') rotate(' + d.rotate + ')')
+           .text(d => d.text)
+           .append('title')
+           .text(d => d.text + ' (' + d.value.toFixed(5) + ')');
+        })
+        .start();
+    }
+
+    function updateAggTable(sortedAgg, df, idf) {
+      el.aggTable.innerHTML = '';
+      let rank = 1;
+      const frag = document.createDocumentFragment();
+      for (const [term, score] of sortedAgg) {
+        const tr = document.createElement('tr');
+        const tdRank = document.createElement('td'); tdRank.textContent = String(rank++);
+        const tdTerm = document.createElement('td'); tdTerm.textContent = term;
+        const tdDf = document.createElement('td'); tdDf.textContent = (df.get(term) || 0).toString();
+        const tdIdf = document.createElement('td'); tdIdf.textContent = (idf.get(term) || 0).toFixed(5);
+        const tdScore = document.createElement('td'); tdScore.textContent = score.toFixed(6);
+        tr.appendChild(tdRank); tr.appendChild(tdTerm); tr.appendChild(tdDf); tr.appendChild(tdIdf); tr.appendChild(tdScore);
+        frag.appendChild(tr);
+      }
+      el.aggTable.appendChild(frag);
+    }
+
+    function toCSV(rows) {
+      return rows.map(r => r.map(v => {
+        const s = String(v ?? '');
+        if (s.includes(',') || s.includes('"') || s.includes('\n')) {
+          return '"' + s.replace(/"/g, '""') + '"';
+        }
+        return s;
+      }).join(',')).join('\n');
+    }
+
+    function download(filename, content, type='text/csv;charset=utf-8') {
+      const blob = new Blob([content], { type });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+    }
+
+    function exportWordCloudPNG() {
+      const svg = el.wordcloud.querySelector('svg');
+      if (!svg) return;
+      const serializer = new XMLSerializer();
+      const svgStr = serializer.serializeToString(svg);
+      const svgBlob = new Blob([svgStr], { type: 'image/svg+xml;charset=utf-8' });
+      const url = URL.createObjectURL(svgBlob);
+      const img = new Image();
+      const width = svg.viewBox.baseVal && svg.viewBox.baseVal.width ? svg.viewBox.baseVal.width : svg.width.baseVal.value;
+      const height = svg.viewBox.baseVal && svg.viewBox.baseVal.height ? svg.viewBox.baseVal.height : svg.height.baseVal.value;
+      img.onload = () => {
+        const canvas = document.createElement('canvas');
+        canvas.width = width;
+        canvas.height = height;
+        const ctx = canvas.getContext('2d');
+        ctx.fillStyle = getComputedStyle(document.body).getPropertyValue('--bg') || '#0f172a';
+        ctx.fillRect(0, 0, width, height);
+        ctx.drawImage(img, 0, 0);
+        canvas.toBlob((blob) => {
+          const url2 = URL.createObjectURL(blob);
+          const a = document.createElement('a');
+          a.href = url2;
+          a.download = 'wordcloud.png';
+          document.body.appendChild(a);
+          a.click();
+          a.remove();
+          URL.revokeObjectURL(url2);
+          URL.revokeObjectURL(url);
+        }, 'image/png');
+      };
+      img.src = url;
+    }
+
+    async function readFileAsText(file, encoding) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(reader.result);
+        reader.onerror = reject;
+        try {
+          reader.readAsText(file, encoding);
+        } catch (e) {
+          reject(e);
+        }
+      });
+    }
+
+    function enableDownloads(flag) {
+      el.downloadAggCsv.disabled = !flag;
+      el.downloadDocCsv.disabled = !flag;
+      el.downloadPng.disabled = !flag;
+    }
+
+    // Main analyze handler
+    el.analyzeBtn.addEventListener('click', async () => {
+      const files = Array.from(el.fileInput.files || []);
+      if (!files.length) {
+        log('Please select at least one .txt file.');
+        return;
+      }
+      const lang = el.language.value;
+      const encoding = el.encoding.value;
+      const topN = Math.max(1, parseInt(el.topN.value || '150', 10));
+      const minLen = Math.max(1, parseInt(el.minLen.value || '2', 10));
+      const lowercase = el.lowercase.checked;
+
+      el.aggTable.innerHTML = '';
+      clearWordCloud();
+      enableDownloads(false);
+      el.corpusInfo.textContent = 'Processing...';
+      el.status.textContent = '';
+      log('Reading ' + files.length + ' file(s) with encoding ' + encoding + ' ...');
+
+      const customStop = parseCustomStopwords(el.stopwords.value);
+      const stoplist = buildStoplist(lang, customStop);
+
+      const docTFs = [];
+      for (const file of files) {
+        if (!file.name.toLowerCase().endsWith('.txt')) {
+          log('Skipping non-text file: ' + file.name);
+          continue;
+        }
+        try {
+          const text = await readFileAsText(file, encoding);
+          const tokens = tokenize(String(text || ''), lang, minLen, lowercase);
+          const { tf, total } = countTerms(tokens, stoplist);
+          docTFs.push({ name: file.name, tf, total });
+          log('Tokenized ' + file.name + ' -> ' + total + ' tokens, ' + tf.size + ' unique terms');
+        } catch (e) {
+          log('Error reading ' + file.name + ': ' + e.message);
+        }
+      }
+
+      if (!docTFs.length) {
+        log('No valid text files processed.');
+        el.corpusInfo.textContent = 'No data';
+        return;
+      }
+
+      // Compute DF, IDF, TF-IDF
+      log('Computing DF and IDF ...');
+      const df = computeDF(docTFs);
+      const idf = computeIDF(docTFs.length, df);
+      log('Computing TF-IDF per document ...');
+      const tfidfDocs = computeTFIDF(docTFs, idf);
+      const agg = aggregateTFIDF(tfidfDocs);
+
+      // Prepare table and cloud
+      const sortedAgg = sortTopEntries(agg, topN);
+      updateAggTable(sortedAgg, df, idf);
+      renderWordCloud(sortedAgg);
+
+      el.corpusInfo.textContent = 'Documents: ' + docTFs.length + ' | Vocabulary: ' + df.size + ' | Top ' + sortedAgg.length;
+      enableDownloads(true);
+
+      // Attach download handlers
+      const aggRows = [['term','df','idf','tfidf_sum']].concat(
+        sortedAgg.map(([term, score]) => [term, df.get(term) || 0, (idf.get(term) || 0).toFixed(6), score.toFixed(6)])
+      );
+
+      const wideHeader = ['term'].concat(tfidfDocs.map(d => d.name));
+      const allTerms = Array.from(new Set([].concat(...tfidfDocs.map(d => Array.from(d.vec.keys())))));
+      allTerms.sort();
+      const wideRows = [wideHeader];
+      for (const term of allTerms) {
+        const row = [term];
+        for (const d of tfidfDocs) {
+          row.push((d.vec.get(term) || 0).toFixed(6));
+        }
+        wideRows.push(row);
+      }
+
+      el.downloadAggCsv.onclick = () => download('aggregated_tfidf.csv', toCSV(aggRows));
+      el.downloadDocCsv.onclick = () => download('tfidf_by_document.csv', toCSV(wideRows));
+      el.downloadPng.onclick = () => exportWordCloudPNG();
+
+      log('Done.');
+    });
+
+    // Drag-and-drop support
+    el.wordcloud.addEventListener('dragover', (e) => {
+      e.preventDefault();
+      e.dataTransfer.dropEffect = 'copy';
+      el.wordcloud.style.borderColor = 'var(--accent)';
+    });
+    el.wordcloud.addEventListener('dragleave', () => {
+      el.wordcloud.style.borderColor = 'rgba(148,163,184,0.2)';
+    });
+    el.wordcloud.addEventListener('drop', async (e) => {
+      e.preventDefault();
+      el.wordcloud.style.borderColor = 'rgba(148,163,184,0.2)';
+      const items = e.dataTransfer.files;
+      if (!items || !items.length) return;
+      el.fileInput.files = items;
+      log('Added ' + items.length + ' file(s) from drag-and-drop.');
+    });
+
+  })();
+  </script>
+</body>
+</html>
